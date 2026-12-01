@@ -30,7 +30,7 @@ dependencies = [
   "aind-zarr-utils>=0.21,<0.22",
   "boto3",
   "filelock",
-  "aind-diagnostics>=0.1.0,<1",
+  "aind-diagnostics>=0.2.0",
 ]
 
 [project.urls]

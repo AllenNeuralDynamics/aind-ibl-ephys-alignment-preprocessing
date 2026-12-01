@@ -82,11 +82,7 @@ class CoverageError(RuntimeError):
         if coverage is not None:
             from aind_diagnostics import Diagnostic, DiagnosticReport
 
-            diagnostics = tuple(
-                Diagnostic.model_validate(item)
-                for row in coverage.rows
-                for item in row.diagnostics
-            )
+            diagnostics = tuple(Diagnostic.model_validate(item) for row in coverage.rows for item in row.diagnostics)
             if not coverage.rows_requested:
                 diagnostics = (
                     Diagnostic(
