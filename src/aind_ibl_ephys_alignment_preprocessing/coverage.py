@@ -76,6 +76,29 @@ class CoverageError(RuntimeError):
     to be refusal or the silence recurs.
     """
 
+    def __init__(self, message: str, *, coverage: RunCoverage | None = None) -> None:
+        """Keep legacy exception text while carrying structured row diagnoses."""
+        super().__init__(message)
+        if coverage is not None:
+            from aind_diagnostics import Diagnostic, DiagnosticReport
+
+            diagnostics = tuple(Diagnostic.model_validate(item) for row in coverage.rows for item in row.diagnostics)
+            if not coverage.rows_requested:
+                diagnostics = (
+                    Diagnostic(
+                        code="preprocessing.empty_manifest",
+                        message="The manifest contains no data rows.",
+                        expected="At least one row naming work to process.",
+                        observed=dict(rows_requested=0),
+                        next_step="Add the intended recordings and tracks to the manifest.",
+                        subject=dict(path=coverage.manifest),
+                    ),
+                )
+            self.diagnostic_report = DiagnosticReport(
+                diagnostics=diagnostics,
+                facts=dict(coverage=dict(rows_requested=coverage.rows_requested, rows_viable=coverage.rows_viable)),
+            ).to_dict()
+
 
 class RowCoverage(BaseModel, frozen=True):
     """One manifest row's fate: judged viable and emitted, or dropped and why."""
@@ -97,6 +120,7 @@ class RowCoverage(BaseModel, frozen=True):
     #: name because no mounted asset named the recording in its
     #: ``data_description``, which is exactly the 791094 signature.
     notes: list[str] = Field(default_factory=list)
+    diagnostics: list[dict[str, Any]] = Field(default_factory=list)
 
     @property
     def key(self) -> str:
@@ -282,6 +306,7 @@ def build_coverage(
     judged: list[tuple[ManifestRow, bool, str | None, list[str]]],
     unit_by_row: dict[int, str],
     skip_ephys: bool,
+    row_diagnostics: dict[int, list[dict[str, Any]]] | None = None,
 ) -> RunCoverage:
     """Assemble the coverage record from ``discover``'s per-row verdicts.
 
@@ -321,6 +346,7 @@ def build_coverage(
             reason=reason if not ok else None,
             unit=unit_by_row.get(index),
             notes=list(notes),
+            diagnostics=(row_diagnostics or {}).get(index, []),
         )
         for index, (mr, ok, reason, notes) in enumerate(judged)
     ]

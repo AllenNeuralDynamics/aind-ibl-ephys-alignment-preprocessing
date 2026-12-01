@@ -24,12 +24,13 @@ dependencies = [
   "aind-anatomical-utils>=0.4",
   "aind-ants-transform-sidecar",
   "aind-code-ocean-pipeline-utils>=0.4",
-  "aind-ephys-ibl-gui-conversion>=0.8.2",
+  "aind-ephys-ibl-gui-conversion>=0.9.0",
   "aind-registration-utils>=0.4",
   "aind-s3-cache>=0.1",
   "aind-zarr-utils>=0.21,<0.22",
   "boto3",
   "filelock",
+  "aind-diagnostics>=0.2.0",
 ]
 
 [project.urls]

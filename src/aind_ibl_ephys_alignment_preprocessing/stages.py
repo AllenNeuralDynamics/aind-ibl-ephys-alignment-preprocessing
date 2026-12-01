@@ -61,6 +61,14 @@ from aind_ibl_ephys_alignment_preprocessing.coverage import (
     RunCoverage,
     build_coverage,
 )
+from aind_ibl_ephys_alignment_preprocessing.diagnostics import (
+    AnnotationCheck,
+    CheckResult,
+    annotation_failure,
+    check_diagnostics,
+    check_sorting_output,
+    row_subject,
+)
 from aind_ibl_ephys_alignment_preprocessing.discovery import (
     PER_BRAIN_PATH_COLUMNS,
     manifest_per_brain_path,
@@ -70,7 +78,6 @@ from aind_ibl_ephys_alignment_preprocessing.ephys import (
     find_session_dir,
     find_sorted_session_dir,
     find_sorted_session_dirs,
-    has_sorting_output,
     read_sorted_input_recording,
     run_ephys_for_stream,
 )
@@ -106,7 +113,7 @@ def _ephys_config_item(mr: ManifestRow) -> dict[str, object]:
     }
 
 
-def _track_annotation_present(data_root: Path, mr: ManifestRow) -> tuple[bool, str | None]:
+def _track_annotation_present(data_root: Path, mr: ManifestRow) -> AnnotationCheck:
     """Whether the probe's Neuroglancer track annotation exists and has points.
 
     A light check (no coordinate transforms): the annotation JSON must be found
@@ -117,10 +124,21 @@ def _track_annotation_present(data_root: Path, mr: ManifestRow) -> tuple[bool, s
     make the same call up front.
     """
     if mr.annotation_format != "json":
-        return False, "only JSON annotations supported"
+        return annotation_failure(
+            mr,
+            "annotation_format_unsupported",
+            "Only JSON annotations are supported.",
+            dict(annotation_format=mr.annotation_format),
+            "unsupported",
+        )
     ann_path = next(data_root.glob(f"*/{mr.probe_file}.json"), None)
     if ann_path is None:
-        return False, f"annotation file not found: */{mr.probe_file}.json"
+        return annotation_failure(
+            mr,
+            "annotation_file_absent",
+            f"annotation file not found: */{mr.probe_file}.json",
+            dict(searched=f"*/{mr.probe_file}.json"),
+        )
 
     from aind_s3_cache.json_utils import get_json
     from aind_zarr_utils.neuroglancer import neuroglancer_annotations_to_indices
@@ -129,18 +147,26 @@ def _track_annotation_present(data_root: Path, mr: ManifestRow) -> tuple[bool, s
     try:
         points_by_layer, _ = neuroglancer_annotations_to_indices(get_json(str(ann_path)), layer_names=[probe_id])
     except Exception as exc:  # malformed JSON / missing or unreadable layer
-        return False, f"track layer {probe_id!r} unreadable: {exc}"
+        return annotation_failure(
+            mr,
+            "annotation_inspection_failed",
+            f"track layer {probe_id!r} unreadable: {type(exc).__name__}",
+            dict(error_type=type(exc).__name__, detail=str(exc), layer=probe_id),
+            "unknown",
+        )
     points = points_by_layer.get(probe_id)
     if points is None or len(points) == 0:
-        return False, f"no track points for layer {probe_id!r}"
-    return True, None
+        return annotation_failure(
+            mr, "track_points_absent", f"no track points for layer {probe_id!r}", dict(point_count=0, layer=probe_id)
+        )
+    return AnnotationCheck(True)
 
 
 def _probe_viability(
     config: PipelineConfig,
     mr: ManifestRow,
     sorted_dirs: dict[str, Path] | None = None,
-) -> tuple[bool, str | None, list[str]]:
+) -> CheckResult:
     """Decide, up front, whether a probe is worth preprocessing.
 
     A probe is viable only when **both** its ephys and its histology track are
@@ -187,10 +213,27 @@ def _probe_viability(
                 sorted_dir,
             )
             notes.append(f"sorting matched by directory name ({sorted_dir.name}), not by input recording")
-        if not has_sorting_output(sorted_dir, str(mr.ephys_collection)):
-            return False, "no spike-sorting output (bad sorting)", notes
-    ok, reason = _track_annotation_present(config.data_root, mr)
-    return ok, reason, notes
+        checked = check_sorting_output(sorted_dir, mr, config.manifest_csv)
+        if not checked.passed:
+            return CheckResult(False, checked.reason, notes, checked.diagnostics)
+    annotation = _track_annotation_present(config.data_root, mr)
+    ok, reason = annotation
+    if not ok:
+        if isinstance(annotation, CheckResult):
+            return CheckResult(False, reason, notes, annotation.diagnostics)
+        from aind_diagnostics import Diagnostic
+
+        diagnostic = Diagnostic(
+            code="preprocessing.track_annotation_unusable",
+            message="The requested histology annotation could not be used.",
+            expected="A readable JSON annotation layer containing probe-track points.",
+            observed=dict(detail=reason, probe_file=mr.probe_file, histology_track_id=mr.histology_track_id),
+            next_step="Check probe_file and histology_track_id against the annotation file and its layers.",
+            subject={**row_subject(mr, config.manifest_csv), "column": "histology_track_id"},
+            outcome="unknown",
+        )
+        return CheckResult(False, reason, notes, (diagnostic,))
+    return CheckResult(True, notes=notes)
 
 
 def stage_discover(
@@ -282,13 +325,29 @@ def stage_discover(
     # to go to a log line and nowhere else -- is what made a lost session require
     # run-log archaeology instead of a file read.
     judged: list[tuple[ManifestRow, bool, str | None, list[str]]] = []
+    row_diagnostics: dict[int, list[dict[str, Any]]] = {}
     for position, mr in enumerate(rows):
         reason: str | None
         notes: list[str]
         if position in resolved.errors:
             ok, reason, notes = False, f"ephys stream unresolved: {resolved.errors[position]}", []
+            from aind_diagnostics import Diagnostic
+
+            row_diagnostics[position] = [
+                Diagnostic(
+                    code="preprocessing.stream_mapping_unresolved",
+                    message="This manifest row could not be matched to a unique recorded shank stream.",
+                    expected="One compatible recorded stream for the requested physical shank.",
+                    observed=dict(detail=resolved.errors[position]),
+                    next_step="Review the available stream geometry and the row's collection and shank values.",
+                    subject=row_subject(mr, config.manifest_csv),
+                    outcome="unknown",
+                ).to_dict()
+            ]
         else:
-            ok, reason, notes = _probe_viability(config, mr, sorted_dirs)
+            checked = _probe_viability(config, mr, sorted_dirs)
+            ok, reason, notes = checked
+            row_diagnostics[position] = check_diagnostics(checked, mr, config.manifest_csv)
             if position in resolved.resolutions:
                 notes.append(resolved.resolutions[position].note())
         if not ok:
@@ -341,6 +400,7 @@ def stage_discover(
         judged=judged,
         unit_by_row=unit_by_row,
         skip_ephys=config.skip_ephys,
+        row_diagnostics=row_diagnostics,
     )
     coverage_path = coverage.write(config.results_root)
     logger.info(
@@ -396,12 +456,14 @@ def _assert_coverage(coverage: RunCoverage, *, allow_partial: bool) -> None:
         raise CoverageError(
             f"{coverage.manifest} lists no manifest rows, so there is nothing to process. "
             "An empty manifest is an upstream generation failure; allow_partial does not apply "
-            "(there is no part to run)."
+            "(there is no part to run).",
+            coverage=coverage,
         )
     if not coverage.rows_viable:
         raise CoverageError(
             f"no viable probes in {coverage.manifest} ({coverage.rows_requested} row(s) requested); "
-            "nothing to process. Reasons: " + "; ".join(coverage.gaps())
+            "nothing to process. Reasons: " + "; ".join(coverage.gaps()),
+            coverage=coverage,
         )
     gaps = coverage.gaps()
     if not gaps:
@@ -412,7 +474,8 @@ def _assert_coverage(coverage: RunCoverage, *, allow_partial: bool) -> None:
         return
     raise CoverageError(
         f"discover covers {coverage.rows_viable}/{coverage.rows_requested} manifest row(s): {listed}. "
-        "Fix the manifest or the assets, or set allow_partial to accept a partial run."
+        "Fix the manifest or the assets, or set allow_partial to accept a partial run.",
+        coverage=coverage,
     )
 
 
