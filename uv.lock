@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -56,10 +56,24 @@ wheels = [
 ]
 
 [[package]]
-name = "aind-ephys-ibl-gui-conversion"
-version = "0.8.2"
+name = "aind-diagnostics"
+version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/20/60/26ae8544c8428bcffa35dea1caec70b413b71a5c2fa5014f6e7e5266491a/aind_diagnostics-0.2.1.tar.gz", hash = "sha256:cf2001cec65ae24ab1146c8bce71f63c18f7ba67ab2cb6189946c6cf65b60537", size = 132595, upload-time = "2026-12-01T22:57:41.732Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/ca/4ea725fd30bb1a33c4de70d16218bf9f3d9781a4529e609dee879f33dd08/aind_diagnostics-0.2.1-py3-none-any.whl", hash = "sha256:0f8cd0d1e6028af309eb8ac59d543cbb94c149c21047930821bb34c9b1a78dd4", size = 8012, upload-time = "2026-12-01T22:57:40.876Z" },
+]
+
+[[package]]
+name = "aind-ephys-ibl-gui-conversion"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aind-diagnostics" },
     { name = "aind-mri-utils" },
     { name = "antspyx" },
     { name = "numcodecs" },
@@ -72,9 +86,9 @@ dependencies = [
     { name = "wavpack-numcodecs" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/01/93/a83133ab9dda112cad90923591cb92e481a81f7fc494501069bcb6c52ac0/aind_ephys_ibl_gui_conversion-0.8.2.tar.gz", hash = "sha256:c6b681e12e0e3878750c7384ff17ec5b5286bf04d9fdecebdf6a355fef7bce02", size = 639054, upload-time = "2026-11-24T23:35:22.129Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/3c/6413576d7f4c10c9998612556ebf6b5b6c16148ef2ff78faa5dd36c0da4a/aind_ephys_ibl_gui_conversion-0.9.0.tar.gz", hash = "sha256:1bc0a35877c8378c8b0d981a969ad98516551dac8e160cc8b040fa248394076a", size = 664830, upload-time = "2026-12-01T23:00:00.688Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/33/8a/d0c29d74f5cddd97e9245064b6d88c40b5ec0dd541db1dc1690fdcbdc85c/aind_ephys_ibl_gui_conversion-0.8.2-py3-none-any.whl", hash = "sha256:f6dcbd7f691f4cd54332a7e9ac9ec25a61c75ed7762d4aa5345f0a9b1c8f8402", size = 82903, upload-time = "2026-11-24T23:35:20.908Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/70/2834c526a3e526bcf4a725d111bae60411d2c29bb55535bdc83d57f2a377/aind_ephys_ibl_gui_conversion-0.9.0-py3-none-any.whl", hash = "sha256:55b2b776af1247deb3b21e2b0bb44347ccaab62b312c7add07a5813b88539716", size = 93126, upload-time = "2026-12-01T22:59:59.433Z" },
 ]
 
 [[package]]
@@ -85,6 +99,7 @@ dependencies = [
     { name = "aind-anatomical-utils" },
     { name = "aind-ants-transform-sidecar" },
     { name = "aind-code-ocean-pipeline-utils" },
+    { name = "aind-diagnostics" },
     { name = "aind-ephys-ibl-gui-conversion" },
     { name = "aind-registration-utils" },
     { name = "aind-s3-cache" },
@@ -145,7 +160,8 @@ requires-dist = [
     { name = "aind-anatomical-utils", specifier = ">=0.4" },
     { name = "aind-ants-transform-sidecar" },
     { name = "aind-code-ocean-pipeline-utils", specifier = ">=0.4" },
-    { name = "aind-ephys-ibl-gui-conversion", specifier = ">=0.8.2" },
+    { name = "aind-diagnostics", specifier = ">=0.2.0" },
+    { name = "aind-ephys-ibl-gui-conversion", specifier = ">=0.9.0" },
     { name = "aind-registration-utils", specifier = ">=0.4" },
     { name = "aind-s3-cache", specifier = ">=0.1" },
     { name = "aind-zarr-utils", specifier = ">=0.21,<0.22" },
