@@ -43,6 +43,12 @@ Always use `uv run` to execute commands, `uv add` to add dependencies, and `uv s
 
 ## Architecture
 
+For validation failures, follow the converter's
+[diagnostic contract](https://github.com/AllenNeuralDynamics/aind-ephys-ibl-gui-conversion/blob/main/docs/diagnostics.md).
+Manifest and annotation checks belong here. Preserve their structured diagnoses
+in coverage rows and carry progress facts through failed discovery runs. Keep
+rendering rules and domain checks out of the capsule orchestrator.
+
 Before changing datapackage fields, asset references, output layout, or
 channel/shank joins, read
 [the datapackage and external asset contract](docs/external_asset_references.md).
