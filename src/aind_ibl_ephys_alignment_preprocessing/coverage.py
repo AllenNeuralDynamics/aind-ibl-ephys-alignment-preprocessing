@@ -80,10 +80,10 @@ class CoverageError(RuntimeError):
         """Keep legacy exception text while carrying structured row diagnoses."""
         super().__init__(message)
         if coverage is not None:
-            from aind_ephys_ibl_gui_conversion.diagnostics import Diagnostic, DiagnosticReport
+            from aind_diagnostics import Diagnostic, DiagnosticReport
 
             diagnostics = tuple(
-                Diagnostic(**{k: v for k, v in item.items() if k != "id"})
+                Diagnostic.model_validate(item)
                 for row in coverage.rows
                 for item in row.diagnostics
             )
@@ -99,7 +99,7 @@ class CoverageError(RuntimeError):
                     ),
                 )
             self.diagnostic_report = DiagnosticReport(
-                diagnostics,
+                diagnostics=diagnostics,
                 facts=dict(coverage=dict(rows_requested=coverage.rows_requested, rows_viable=coverage.rows_viable)),
             ).to_dict()
 

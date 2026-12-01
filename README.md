@@ -226,5 +226,12 @@ This uses existing outputs; it does not recover missing sorting data.
 
 ## Development
 
+Validation failures retain structured explanations in coverage rows and on
+exceptions as `diagnostic_report`, using the shared `aind-diagnostics` format.
+The library also provides the discovery check that refuses conversion plans
+which cannot execute. See the
+[diagnostic contract](https://github.com/AllenNeuralDynamics/aind-ephys-ibl-gui-conversion/blob/main/docs/diagnostics.md)
+for details.
+
 For development commands, architecture, and validation, see
 [CONTRIBUTING.md](CONTRIBUTING.md). This project uses the [MIT license](LICENSE).

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from aind_ephys_ibl_gui_conversion.diagnostics import Diagnostic, DiagnosticReport, Outcome
+from aind_diagnostics import Diagnostic, DiagnosticReport, Outcome, ReportedFailure
 
 from aind_ibl_ephys_alignment_preprocessing.types import ManifestRow
 
@@ -71,8 +72,7 @@ def check_diagnostics(result: object, row: ManifestRow, manifest: Path) -> list[
     if not isinstance(result, CheckResult):
         return []
     return [
-        replace(
-            d,
+        d.updated(
             subject={**d.subject, **row_subject(row, manifest), "column": d.subject.get("column", "ephys_collection")},
         ).to_dict()
         for d in result.diagnostics
@@ -130,17 +130,15 @@ def check_sorting_output(folder: Path | None, row: ManifestRow, manifest: Path) 
 
 def discovery_report(root: Path) -> DiagnosticReport:
     """Collect saved library diagnoses and progress even when discovery failed."""
-    import json
-
     diagnostics: dict[str, Diagnostic] = {}
-    facts = {}
+    facts: dict[str, Any] = {}
     coverage_file = root / "coverage.json"
     if coverage_file.is_file():
         coverage = json.loads(coverage_file.read_text())
         facts["coverage"] = {k: coverage[k] for k in ("rows_requested", "rows_viable")}
         for row in coverage.get("rows", []):
             for item in row.get("diagnostics", []):
-                d = Diagnostic(**{k: v for k, v in item.items() if k != "id"})
+                d = Diagnostic.model_validate(item)
                 diagnostics[d.id] = d
     plan_file = root / "ephys_conversion_plan.json"
     if plan_file.is_file():
@@ -150,6 +148,67 @@ def discovery_report(root: Path) -> DiagnosticReport:
         facts["conversion_plans"] = dict(Counter(p["status"] for p in plans["units"].values()))
         for plan in plans["units"].values():
             for item in plan.get("diagnostics", []):
-                d = Diagnostic(**{k: v for k, v in item.items() if k != "id"})
+                d = Diagnostic.model_validate(item)
                 diagnostics[d.id] = d
-    return DiagnosticReport(tuple(diagnostics.values()), facts=facts)
+    return DiagnosticReport(diagnostics=tuple(diagnostics.values()), facts=facts)
+
+
+def saved_discovery_report(root: Path) -> dict[str, Any] | None:
+    """Load prior discovery evidence without masking the original failure."""
+    try:
+        report = discovery_report(root).to_dict()
+        return report if report["diagnostics"] else None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return None
+
+
+def plan_failure_reasons(plan: dict[str, Any]) -> list[str]:
+    """Match extraction's exception for known missing sorting shanks."""
+    reasons = [
+        finding["code"] + (f" ({finding['reason']})" if finding.get("reason") else "")
+        for finding in plan.get("findings", [])
+        if finding["code"] != "main_shanks_without_sorting"
+    ]
+    if plan["status"] == "blocked" and not reasons:
+        reasons.append("blocked conversion plan")
+    return reasons
+
+
+def require_discovery_plans(root: Path) -> None:
+    """Stop a worker after discovery if its saved plans cannot execute."""
+    plan_file = root / "ephys_conversion_plan.json"
+    if not plan_file.exists():
+        return  # Compatibility with library versions predating conversion plans.
+    plans = json.loads(plan_file.read_text())
+    blocked = [
+        f"{name}: {', '.join(reasons)}"
+        for name, plan in plans["units"].items()
+        if (reasons := plan_failure_reasons(plan))
+    ]
+    if not blocked:
+        return
+    report = saved_discovery_report(root)
+    if report is not None:
+        raise ReportedFailure(report)
+    details = []
+    inventory_file = root / "ephys_inventory.json"
+    if inventory_file.exists():
+        inventory = json.loads(inventory_file.read_text())
+        for finding in inventory.get("findings", []):
+            if finding.get("code") in {
+                "source_scan_incomplete",
+                "source_unavailable",
+            }:
+                details.append(
+                    f"Could not inspect input {finding.get('asset')} "
+                    f"at {finding.get('path', '.')}: "
+                    f"{finding.get('detail') or finding['code']}"
+                )
+    raise RuntimeError(
+        "Discovery blocked conversion. "
+        + "; ".join(details)
+        + "; blocked collections: "
+        + ", ".join(blocked)
+        + ". Review input metadata and conversion decisions in ephys_inventory.json "
+        "and ephys_conversion_plan.json in discovery results."
+    )

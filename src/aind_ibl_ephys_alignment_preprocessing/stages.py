@@ -221,7 +221,7 @@ def _probe_viability(
     if not ok:
         if isinstance(annotation, CheckResult):
             return CheckResult(False, reason, notes, annotation.diagnostics)
-        from aind_ephys_ibl_gui_conversion.diagnostics import Diagnostic
+        from aind_diagnostics import Diagnostic
 
         diagnostic = Diagnostic(
             code="preprocessing.track_annotation_unusable",
@@ -331,7 +331,7 @@ def stage_discover(
         notes: list[str]
         if position in resolved.errors:
             ok, reason, notes = False, f"ephys stream unresolved: {resolved.errors[position]}", []
-            from aind_ephys_ibl_gui_conversion.diagnostics import Diagnostic
+            from aind_diagnostics import Diagnostic
 
             row_diagnostics[position] = [
                 Diagnostic(

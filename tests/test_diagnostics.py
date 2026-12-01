@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from aind_ephys_ibl_gui_conversion.diagnostics import DiagnosticReport
+from aind_diagnostics import DiagnosticReport
 
 from aind_ibl_ephys_alignment_preprocessing.coverage import CoverageError, build_coverage
 from aind_ibl_ephys_alignment_preprocessing.diagnostics import check_diagnostics, check_sorting_output, discovery_report
@@ -91,4 +91,4 @@ def test_annotation_checks_distinguish_absent_and_unsupported(tmp_path):
 
     unsupported = _track_annotation_present(tmp_path, replace(row, annotation_format="csv"))
     assert unsupported.diagnostics[0].outcome == "unsupported"
-    assert "JSON" in DiagnosticReport(unsupported.diagnostics).render()
+    assert "JSON" in DiagnosticReport(diagnostics=unsupported.diagnostics).render()
