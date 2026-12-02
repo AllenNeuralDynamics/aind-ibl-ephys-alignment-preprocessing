@@ -165,8 +165,14 @@ references. It checks optional-file preservation as well as ALF/QC array joins;
 external references must name declared assets, whose availability is checked by
 normal packing. These commands supplement the stages; they do not replace them.
 
-Tests are currently smoke tests (import verification, path resolution logic).
-No mocking, no integration tests with real data. Coverage threshold is 0%.
+The [real-session discovery fixture](tests/fixtures/real_sessions/README.md)
+tests a captured manifest and recording inventory through the installed
+converter and the surface-only discovery gate. It runs in ordinary offline CI.
+Keep its workflow expectations independent of implementation details and review
+changes as compatibility decisions. Other tests cover manifest parsing,
+diagnostics, staging and package contracts, with scientific IO stubbed where
+needed. These metadata checks do not replace signal extraction or production
+trigger-to-pack validation. Coverage threshold is 0%.
 
 ## Dependencies with missing type stubs
 
