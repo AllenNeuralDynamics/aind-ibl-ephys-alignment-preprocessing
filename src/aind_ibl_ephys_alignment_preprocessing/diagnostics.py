@@ -38,6 +38,42 @@ class AnnotationCheck(CheckResult):
         yield self.reason
 
 
+def coherence_request_diagnostic(plan: dict[str, Any], source: str) -> Diagnostic | None:
+    """Explain an unavailable requested block role without guessing acquisition roles."""
+    if source == "all":
+        return None
+    inputs = [item for item in plan.get("continuous_inputs", []) if item.get("selected")]
+    if any(item.get("role") == source for item in inputs):
+        return None
+    return Diagnostic(
+        code="preprocessing.coherence_blocks_absent",
+        message=f"Coherency is set to '{source}', but no eligible recording blocks are identified as {source}.",
+        expected=f"At least one selected recording block identified as {source}.",
+        observed={
+            "requested_block_source": source,
+            "available_block_roles": sorted({item.get("role", "unknown") for item in inputs}),
+            "selected_blocks": [
+                dict(asset=item.get("asset"), path=item.get("path"), role=item.get("role")) for item in inputs
+            ],
+        },
+        next_step=(
+            "In the trigger's 'Coherency block source' setting (or --coherence-block-source), choose 'all' "
+            "to use all eligible blocks, or 'main' to use the main recording. "
+            "If surface-only coherency is intended, provide the surface_finding recording reference. "
+            "Blocks with an unknown role are not automatically treated as surface recordings."
+        ),
+        subject={"unit": plan.get("unit"), "collection": plan.get("scope", {}).get("collection")},
+        evidence=tuple(dict(asset=item.get("asset"), path=item.get("path")) for item in inputs),
+    )
+
+
+def require_coherence_blocks(plan: dict[str, Any], source: str) -> None:
+    """Reject unsupported requests before opening raw recordings or sorting analyzers."""
+    diagnostic = coherence_request_diagnostic(plan, source)
+    if diagnostic is not None:
+        raise ReportedFailure(DiagnosticReport(diagnostics=(diagnostic,)).to_dict())
+
+
 def annotation_failure(
     row: ManifestRow, code: str, message: str, observed: dict[str, Any], outcome: Outcome = "failed"
 ) -> AnnotationCheck:

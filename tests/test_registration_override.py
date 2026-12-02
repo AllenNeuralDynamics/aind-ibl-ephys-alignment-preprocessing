@@ -445,6 +445,44 @@ def test_find_asset_info_without_override_is_unchanged(tmp_path, monkeypatch):
     assert seen["uri"].endswith(f"{DEFAULT_CHANNEL}.zarr")
 
 
+@pytest.mark.parametrize("relative_path", ["processing.json", "image_atlas_alignment/channel/transform.h5"])
+def test_histology_missing_files_name_the_asset_and_file(tmp_path, monkeypatch, relative_path):
+    from aind_ibl_ephys_alignment_preprocessing import discovery
+
+    config = _config(tmp_path, f"{MANIFEST_HEADER}\n750108,p,s,a,b\n")
+    asset = _stitched_asset(config.data_root, DEFAULT_CHANNEL)
+    _patch_zarr_utils(monkeypatch, asset, DEFAULT_CHANNEL)
+    missing = asset / relative_path
+
+    def fail(**kwargs):
+        raise FileNotFoundError(2, "No such file or directory", str(missing))
+
+    monkeypatch.setattr(discovery, "alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike", fail)
+    with pytest.raises(FileNotFoundError) as caught:
+        discovery.find_asset_info(config)
+    assert caught.value.filename == str(missing)
+    assert str(missing) in str(caught.value)
+    assert caught.value.diagnostic_context[0]["asset"] == asset.name
+    assert caught.value.diagnostic_context[0]["role"] == "histology metadata"
+
+
+def test_histology_permission_failure_does_not_claim_a_file_is_missing(tmp_path, monkeypatch):
+    from aind_ibl_ephys_alignment_preprocessing import discovery
+
+    config = _config(tmp_path, f"{MANIFEST_HEADER}\n750108,p,s,a,b\n")
+    asset = _stitched_asset(config.data_root, DEFAULT_CHANNEL)
+    _patch_zarr_utils(monkeypatch, asset, DEFAULT_CHANNEL)
+
+    def fail(**kwargs):
+        raise PermissionError(13, "Permission denied", str(asset / "processing.json"))
+
+    monkeypatch.setattr(discovery, "alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike", fail)
+    with pytest.raises(PermissionError) as caught:
+        discovery.find_asset_info(config)
+    assert caught.value.filename == str(asset / "processing.json")
+    assert caught.value.diagnostic_context[0]["role"] == "histology metadata"
+
+
 def test_find_asset_info_override_moves_dir_channel_and_chain(tmp_path, monkeypatch):
     """All four things the override must change, in one assertion block."""
     from aind_ibl_ephys_alignment_preprocessing.discovery import find_asset_info
@@ -481,7 +519,9 @@ def test_find_asset_info_rejects_a_channel_the_brain_does_not_have(tmp_path, mon
     _registration_dir(config.data_root, "reg/ccf_Ex_999_Em_999")
     _patch_zarr_utils(monkeypatch, asset, DEFAULT_CHANNEL)
 
-    with pytest.raises(FileNotFoundError) as excinfo:
+    from aind_diagnostics import DiagnosticError
+
+    with pytest.raises(DiagnosticError) as excinfo:
         find_asset_info(config)
 
     message = str(excinfo.value)

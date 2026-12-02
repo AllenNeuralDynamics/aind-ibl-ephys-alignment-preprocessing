@@ -17,6 +17,7 @@ from aind_ephys_ibl_gui_conversion.conversion_plan import (
 )
 from aind_ephys_ibl_gui_conversion.inventory import INVENTORY_FILENAME, inventory_slice, write_inventory
 
+from aind_ibl_ephys_alignment_preprocessing.input_readers import json_input
 from aind_ibl_ephys_alignment_preprocessing.types import ManifestRow
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,9 @@ def _one_value(frame: pd.DataFrame, column: str) -> str | None:
     return next(iter(values), None)
 
 
-def build_discovery_plans(inventory: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
+def build_discovery_plans(
+    inventory: dict[str, Any], frame: pd.DataFrame, coherence_block_source: str = "all"
+) -> dict[str, Any]:
     """Plan every requested unit before manifest viability can drop evidence."""
     grouped: dict[str, list[int]] = {}
     for index, (_, series) in enumerate(frame.iterrows()):
@@ -56,6 +59,14 @@ def build_discovery_plans(inventory: dict[str, Any], frame: pd.DataFrame) -> dic
             surface_finding=_one_value(rows, "surface_finding"),
         )
         plan["unit"] = unit
+        if plan["status"] != "blocked":
+            from aind_ibl_ephys_alignment_preprocessing.diagnostics import coherence_request_diagnostic
+
+            diagnostic = coherence_request_diagnostic(plan, coherence_block_source)
+            if diagnostic is not None:
+                plan.setdefault("diagnostics", []).append(diagnostic.to_dict())
+                plan["findings"].append(dict(code="coherence_blocks_absent", severity="error"))
+                plan["status"] = "blocked"
         units[unit] = plan
         main = plan["main_recording"] or {}
         logger.info(
@@ -80,7 +91,8 @@ def read_plan_registry(directory: Path, inventory: dict[str, Any]) -> dict[str, 
     path = directory / PLAN_FILENAME
     if not path.is_file():
         return None
-    plans: dict[str, Any] = json.loads(path.read_text())
+    with json_input(path, role="conversion plan"):
+        plans: dict[str, Any] = json.loads(path.read_text())
     if plans.get("plan_version") != PLAN_VERSION:
         raise ValueError(f"Unsupported conversion plan version in {path}")
     if plans.get("inventory_digest") != inventory_digest(inventory):
@@ -130,10 +142,12 @@ def carry_unit_diagnostics(cfg: dict[str, Any], destination: Path) -> tuple[dict
     """Validate and retain worker decisions, returning them for extraction."""
     inventory = None
     if cfg.get("_inventory_path"):
-        inventory = json.loads(Path(cfg["_inventory_path"]).read_text())
+        with json_input(Path(cfg["_inventory_path"]), role="recording inventory"):
+            inventory = json.loads(Path(cfg["_inventory_path"]).read_text())
         write_inventory(inventory, destination / INVENTORY_FILENAME)
     if cfg.get("_conversion_plan_path"):
-        plan = json.loads(Path(cfg["_conversion_plan_path"]).read_text())
+        with json_input(Path(cfg["_conversion_plan_path"]), role="conversion plan"):
+            plan = json.loads(Path(cfg["_conversion_plan_path"]).read_text())
         if inventory is None:
             raise ValueError("Worker conversion plan does not match its inventory")
         _validate_unit_plan(plan, inventory, cfg.get("name"))

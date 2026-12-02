@@ -292,6 +292,7 @@ def _discover_config(tmp_path: Path) -> SimpleNamespace:
         data_root=tmp_path / "data",
         skip_ephys=False,
         allow_partial=False,
+        coherence_block_source="all",
     )
 
 
