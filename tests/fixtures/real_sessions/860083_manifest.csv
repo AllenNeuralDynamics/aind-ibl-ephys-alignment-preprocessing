@@ -1,0 +1,13 @@
+mouseid,sorted_recording,probe_file,logical_probe,ephys_collection,histology_shank,ephys_shank,histology_track_id,surface_finding,annotation_format
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeA,ProbeA-1,0,0,20260916_ProbeA_Shank1,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeA,ProbeA-2,1,0,20260916_ProbeA_Shank2,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeA,ProbeA-3,2,0,20260916_ProbeA_Shank3,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeA,ProbeA-4,3,0,20260916_ProbeA_Shank4,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeB,ProbeB-1,0,0,20260916_ProbeB_Shank1,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeB,ProbeB-2,1,0,20260916_ProbeB_Shank2,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeB,ProbeB-3,2,0,20260916_ProbeB_Shank3,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeB,ProbeB-4,3,0,20260916_ProbeB_Shank4,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeC,ProbeC-1,0,0,20260916_ProbeC_Shank1,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeC,ProbeC-2,1,0,20260916_ProbeC_Shank2,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeC,ProbeC-3,2,0,20260916_ProbeC_Shank3,,json
+860083,ecephys_860083_2026-09-16_15-25-24_sorted-opto_2026-10-13_02-26-57,860083_Final_AL_20261125,ProbeC,ProbeC-4,3,0,20260916_ProbeC_Shank4,,json
