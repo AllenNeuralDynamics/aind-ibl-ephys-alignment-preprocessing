@@ -230,7 +230,8 @@ def test_rejected_manifest_rows_still_have_plans(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_worker_shares_execution_and_records_outcome(tmp_path, monkeypatch, fail):
+@pytest.mark.parametrize("source", ["all", "surface"])
+def test_worker_shares_execution_and_records_outcome(tmp_path, monkeypatch, fail, source):
     import aind_ephys_ibl_gui_conversion.ephys as converter
 
     from aind_ibl_ephys_alignment_preprocessing import conversion_planning, ephys
@@ -241,7 +242,7 @@ def test_worker_shares_execution_and_records_outcome(tmp_path, monkeypatch, fail
     statuses, calls = [], []
     execution = SimpleNamespace(
         check_request=lambda collection: None,
-        stream=SimpleNamespace(output_folder=tmp_path / "output", blocks=[]),
+        stream=SimpleNamespace(output_folder=tmp_path / "output", blocks=[SimpleNamespace(source="main")]),
         write_receipt=lambda destination, status, **kwargs: statuses.append(status),
     )
     monkeypatch.setattr(conversion_planning, "bind_extraction", lambda *args: execution)
@@ -254,11 +255,15 @@ def test_worker_shares_execution_and_records_outcome(tmp_path, monkeypatch, fail
     monkeypatch.setattr(converter, "extract_spikes", extract)
     monkeypatch.setattr(converter, "extract_continuous", extract)
     args = ("sort", "rec", "ProbeA", None, stages.prepare_result_dirs("123", config.results_root), config.data_root)
+    plan = {
+        "scope": {"collection": "ProbeA"},
+        "continuous_inputs": [{"asset": "raw", "path": "main.zarr", "role": "main", "selected": True}],
+    }
     if fail:
         with pytest.raises(RuntimeError, match="extraction failed"):
-            ephys.run_ephys_for_stream(*args, conversion_decisions=({}, {}))
+            ephys.run_ephys_for_stream(*args, conversion_decisions=(plan, {}), coherence_block_source=source)
     else:
-        ephys.run_ephys_for_stream(*args, conversion_decisions=({}, {}))
+        ephys.run_ephys_for_stream(*args, conversion_decisions=(plan, {}), coherence_block_source=source)
     assert calls == [execution, execution]
     assert statuses == ["started", "failed" if fail else "complete"]
 

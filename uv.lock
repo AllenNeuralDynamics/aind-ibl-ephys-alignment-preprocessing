@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -70,7 +70,7 @@ wheels = [
 
 [[package]]
 name = "aind-ephys-ibl-gui-conversion"
-version = "0.9.2"
+version = "0.9.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aind-diagnostics" },
@@ -86,9 +86,9 @@ dependencies = [
     { name = "wavpack-numcodecs" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/10/b1/ece51730b472c9a82484fce3ee7a77d87d1fb1dbe1b35942a73b2bafcd81/aind_ephys_ibl_gui_conversion-0.9.2.tar.gz", hash = "sha256:81c0e681b187cbc8cfa03821fe05ff7857ac64ba26ff5ce4d8c97a40d245b28f", size = 666369, upload-time = "2026-12-02T21:09:47.176Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/c1/2e36a462b1575b7344a01097ed95fefb8b3b0ddeddfa80a41e5cccec30e3/aind_ephys_ibl_gui_conversion-0.9.3.tar.gz", hash = "sha256:ff8fb8b6e58ee646292f1a3b5e5558c496f9b1329129bd96d318f168460c2161", size = 1040750, upload-time = "2026-12-02T23:50:33.935Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/1f/79e423642598a41c1332bf5991716efe54033aa25dd9b4167d120b38aca5/aind_ephys_ibl_gui_conversion-0.9.2-py3-none-any.whl", hash = "sha256:bd4708a4f7b211c5e60d92256327ba2f2eda3e8d353ecb9a6b30bd0501842e3c", size = 93820, upload-time = "2026-12-02T21:09:45.867Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/57/3232258aab596838b82e2ef011dd5f60045381aa5d249dc9b426b7d0c66d/aind_ephys_ibl_gui_conversion-0.9.3-py3-none-any.whl", hash = "sha256:956da94fab9401985153a8da6a92dc92f306b031331bff7162dca04db7bb246d", size = 95003, upload-time = "2026-12-02T23:50:33.003Z" },
 ]
 
 [[package]]
@@ -161,7 +161,7 @@ requires-dist = [
     { name = "aind-ants-transform-sidecar" },
     { name = "aind-code-ocean-pipeline-utils", specifier = ">=0.4" },
     { name = "aind-diagnostics", specifier = ">=0.3.0" },
-    { name = "aind-ephys-ibl-gui-conversion", specifier = ">=0.9.2" },
+    { name = "aind-ephys-ibl-gui-conversion", specifier = ">=0.9.3" },
     { name = "aind-registration-utils", specifier = ">=0.4" },
     { name = "aind-s3-cache", specifier = ">=0.1" },
     { name = "aind-zarr-utils", specifier = ">=0.21,<0.22" },

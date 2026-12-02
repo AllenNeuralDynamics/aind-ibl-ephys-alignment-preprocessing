@@ -31,6 +31,12 @@ its raw and sorted ephys recordings, a saved Neuroglancer state, and a
 manifest CSV. The manifest connects the annotated tracks to the recordings
 they belong to. You can prepare it in a spreadsheet using the examples below.
 
+Recordings with only a main ephys block can still be aligned. If surface-only
+coherency is requested, preprocessing warns that surface correlation and
+coherency plots will be unavailable, while preserving spikes and other QC.
+Experiments containing only auxiliary data, such as NI-DAQ, do not become
+probe recordings or block alignment.
+
 ### Neuroglancer layers
 
 The Neuroglancer JSON must identify the histology images and contain the

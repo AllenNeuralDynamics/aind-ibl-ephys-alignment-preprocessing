@@ -605,8 +605,11 @@ def run_ephys_for_stream(
         require_coherence_blocks(plan, coherence_block_source)
         execution = bind_extraction(plan, inventory, data_root, recording_folder, session_folder, results_folder)
         execution.check_request(ephys_collection)
-        if coherence_block_source != "all" and not any(
-            b.source == coherence_block_source for b in execution.stream.blocks
+        from aind_ephys_ibl_gui_conversion.coherence_policy import coherence_block_status
+
+        if (
+            coherence_block_status(coherence_block_source, (b.source or "unknown" for b in execution.stream.blocks))
+            == "unavailable"
         ):
             raise ValueError(f"No planned blocks for coherence_block_source={coherence_block_source!r}")
         execution.write_receipt(execution.stream.output_folder, "started")
