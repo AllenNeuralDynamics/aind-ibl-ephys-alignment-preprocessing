@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from aind_diagnostics import Diagnostic, DiagnosticReport, Outcome, ReportedFailure
+from aind_ephys_ibl_gui_conversion.coherence_policy import coherence_block_status
 
 from aind_ibl_ephys_alignment_preprocessing.types import ManifestRow
 
@@ -43,15 +44,37 @@ def coherence_request_diagnostic(plan: dict[str, Any], source: str) -> Diagnosti
     if source == "all":
         return None
     inputs = [item for item in plan.get("continuous_inputs", []) if item.get("selected")]
-    if any(item.get("role") == source for item in inputs):
+    roles = sorted({item.get("role", "unknown") for item in inputs})
+    status = coherence_block_status(source, roles)
+    if status == "available":
         return None
+    if status == "omitted":
+        return Diagnostic(
+            code="preprocessing.surface_coherency_omitted",
+            severity="warning",
+            outcome="unsupported",
+            message=(
+                "Surface coherency is omitted because only main-recording data is available. "
+                "Alignment and other QC can continue."
+            ),
+            expected="Surface coherency requires a selected surface recording; it is optional for alignment.",
+            observed={"requested_block_source": source, "available_block_roles": roles},
+            next_step=(
+                "No change is needed for alignment. "
+                "Supply a surface-finding recording if surface coherency is required."
+            ),
+            subject={"unit": plan.get("unit"), "collection": plan.get("scope", {}).get("collection")},
+            evidence=tuple(
+                dict(asset=item.get("asset"), path=item.get("path"), role=item.get("role")) for item in inputs
+            ),
+        )
     return Diagnostic(
         code="preprocessing.coherence_blocks_absent",
         message=f"Coherency is set to '{source}', but no eligible recording blocks are identified as {source}.",
         expected=f"At least one selected recording block identified as {source}.",
         observed={
             "requested_block_source": source,
-            "available_block_roles": sorted({item.get("role", "unknown") for item in inputs}),
+            "available_block_roles": roles,
         },
         next_step=(
             "In the trigger's 'Coherency block source' setting (or --coherence-block-source), choose 'all' "
@@ -68,7 +91,7 @@ def coherence_request_diagnostic(plan: dict[str, Any], source: str) -> Diagnosti
 def require_coherence_blocks(plan: dict[str, Any], source: str) -> None:
     """Reject unsupported requests before opening raw recordings or sorting analyzers."""
     diagnostic = coherence_request_diagnostic(plan, source)
-    if diagnostic is not None:
+    if diagnostic is not None and diagnostic.severity == "error":
         raise ReportedFailure(DiagnosticReport(diagnostics=(diagnostic,)).to_dict())
 
 

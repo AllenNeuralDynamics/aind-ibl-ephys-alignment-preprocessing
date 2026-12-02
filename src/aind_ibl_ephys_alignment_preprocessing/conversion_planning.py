@@ -65,8 +65,9 @@ def build_discovery_plans(
             diagnostic = coherence_request_diagnostic(plan, coherence_block_source)
             if diagnostic is not None:
                 plan.setdefault("diagnostics", []).append(diagnostic.to_dict())
-                plan["findings"].append(dict(code="coherence_blocks_absent", severity="error"))
-                plan["status"] = "blocked"
+                if diagnostic.severity == "error":
+                    plan["findings"].append(dict(code="coherence_blocks_absent", severity="error"))
+                    plan["status"] = "blocked"
         units[unit] = plan
         main = plan["main_recording"] or {}
         logger.info(
