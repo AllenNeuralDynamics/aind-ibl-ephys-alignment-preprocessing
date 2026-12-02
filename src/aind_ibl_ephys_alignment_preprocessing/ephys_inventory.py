@@ -154,7 +154,9 @@ def discover_inventory(
     from aind_ibl_ephys_alignment_preprocessing.conversion_planning import build_discovery_plans
 
     plans = build_discovery_plans(
-        inventory, manifest_frame if manifest_frame is not None else pd.read_csv(config.manifest_csv)
+        inventory,
+        manifest_frame if manifest_frame is not None else pd.read_csv(config.manifest_csv),
+        coherence_block_source=config.coherence_block_source,
     )
     write_inventory(plans, config.results_root / PLAN_FILENAME)
     logger.info(

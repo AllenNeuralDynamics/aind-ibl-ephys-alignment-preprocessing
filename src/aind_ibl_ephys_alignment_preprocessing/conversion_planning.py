@@ -33,7 +33,9 @@ def _one_value(frame: pd.DataFrame, column: str) -> str | None:
     return next(iter(values), None)
 
 
-def build_discovery_plans(inventory: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
+def build_discovery_plans(
+    inventory: dict[str, Any], frame: pd.DataFrame, coherence_block_source: str = "all"
+) -> dict[str, Any]:
     """Plan every requested unit before manifest viability can drop evidence."""
     grouped: dict[str, list[int]] = {}
     for index, (_, series) in enumerate(frame.iterrows()):
@@ -56,6 +58,14 @@ def build_discovery_plans(inventory: dict[str, Any], frame: pd.DataFrame) -> dic
             surface_finding=_one_value(rows, "surface_finding"),
         )
         plan["unit"] = unit
+        if plan["status"] != "blocked":
+            from aind_ibl_ephys_alignment_preprocessing.diagnostics import coherence_request_diagnostic
+
+            diagnostic = coherence_request_diagnostic(plan, coherence_block_source)
+            if diagnostic is not None:
+                plan.setdefault("diagnostics", []).append(diagnostic.to_dict())
+                plan["findings"].append(dict(code="coherence_blocks_absent", severity="error"))
+                plan["status"] = "blocked"
         units[unit] = plan
         main = plan["main_recording"] or {}
         logger.info(

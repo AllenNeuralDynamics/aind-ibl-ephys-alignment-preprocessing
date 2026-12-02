@@ -600,6 +600,9 @@ def run_ephys_for_stream(
         from aind_ibl_ephys_alignment_preprocessing.conversion_planning import bind_extraction
 
         plan, inventory = conversion_decisions
+        from aind_ibl_ephys_alignment_preprocessing.diagnostics import require_coherence_blocks
+
+        require_coherence_blocks(plan, coherence_block_source)
         execution = bind_extraction(plan, inventory, data_root, recording_folder, session_folder, results_folder)
         execution.check_request(ephys_collection)
         if coherence_block_source != "all" and not any(

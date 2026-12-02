@@ -820,7 +820,7 @@ def stage_ephys_launch(config: PipelineConfig) -> list[Path]:
         inventory = json.loads(inventory_path.read_text())
         plans = read_plan_registry(inventory_path.parent, inventory)
         if plans is None:
-            plans = build_discovery_plans(inventory, manifest_df)
+            plans = build_discovery_plans(inventory, manifest_df, coherence_block_source=config.coherence_block_source)
         for path in written:
             write_unit_inventory(inventory, path, plans)
     return written

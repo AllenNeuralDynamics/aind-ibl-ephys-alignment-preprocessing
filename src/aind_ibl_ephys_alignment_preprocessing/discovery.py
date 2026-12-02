@@ -198,6 +198,16 @@ def resolve_registration_dir(config: PipelineConfig, asset_path: Path) -> tuple[
 
 
 def find_asset_info(config: PipelineConfig) -> AssetInfo:
+    """Discover histology inputs while preserving actionable filesystem failures."""
+    from aind_ibl_ephys_alignment_preprocessing.diagnostics import histology_input_failure
+
+    try:
+        return _find_asset_info(config)
+    except (FileNotFoundError, PermissionError) as exc:
+        raise histology_input_failure(exc, config.data_root, config.neuroglancer_file) from exc
+
+
+def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     """Discover SmartSPIM asset structure from the Neuroglancer JSON.
 
     Parameters

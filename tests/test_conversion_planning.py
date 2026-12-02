@@ -14,9 +14,54 @@ from aind_ibl_ephys_alignment_preprocessing.conversion_planning import (
     carry_unit_diagnostics,
     read_plan_registry,
 )
+from aind_ibl_ephys_alignment_preprocessing.diagnostics import require_coherence_blocks, require_discovery_plans
 from aind_ibl_ephys_alignment_preprocessing.ephys_inventory import carry_inventory, discover_inventory
 
 from .test_ephys_inventory import _config, _sources, _write
+
+
+def test_surface_only_request_is_reported_in_saved_discovery_plan(tmp_path, monkeypatch):
+    from aind_diagnostics import ReportedFailure
+
+    config = _config(tmp_path).model_copy(update={"coherence_block_source": "surface"})
+    sources = _sources(config)
+    monkeypatch.setattr(stages, "_probe_viability", lambda *args: (True, None, []))
+    stages.stage_discover(config, inventory_sources=sources)
+    registry = json.loads((config.results_root / PLAN_FILENAME).read_text())
+    plan = registry["units"]["rec__ProbeA"]
+    assert plan["status"] == "blocked"
+    diagnosis = next(d for d in plan["diagnostics"] if d["code"] == "preprocessing.coherence_blocks_absent")
+    assert diagnosis["observed"]["requested_block_source"] == "surface"
+    assert diagnosis["observed"]["available_block_roles"] == []
+    assert diagnosis["subject"]["unit"] == "rec__ProbeA"
+    with pytest.raises(ReportedFailure) as caught:
+        require_discovery_plans(config.results_root)
+    message = str(caught.value)
+    assert "Coherency block source" in message and "'all'" in message and "surface_finding" in message
+
+
+def test_coherence_request_keeps_unknown_roles_and_checks_selected_blocks():
+    from aind_diagnostics import ReportedFailure
+
+    plan = {
+        "unit": "session__ProbeA",
+        "scope": {"collection": "ProbeA"},
+        "continuous_inputs": [
+            {"asset": "raw", "path": "main.zarr", "role": "main", "selected": True},
+            {"asset": "raw", "path": "other.zarr", "role": "unknown", "selected": True},
+            {"asset": "surface", "path": "surface.zarr", "role": "surface", "selected": False},
+        ],
+    }
+    require_coherence_blocks(plan, "all")
+    require_coherence_blocks(plan, "main")
+    with pytest.raises(ReportedFailure) as caught:
+        require_coherence_blocks(plan, "surface")
+    diagnosis = caught.value.diagnostic_report["diagnostics"][0]
+    assert diagnosis["observed"]["available_block_roles"] == ["main", "unknown"]
+    assert len(diagnosis["observed"]["selected_blocks"]) == 2
+    assert plan["continuous_inputs"][1]["role"] == "unknown"
+    plan["continuous_inputs"][2]["selected"] = True
+    require_coherence_blocks(plan, "surface")
 
 
 def test_canonical_unit_worker_and_pack_plans(tmp_path, monkeypatch):
