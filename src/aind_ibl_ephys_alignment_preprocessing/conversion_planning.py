@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from aind_diagnostics import input_file
 from aind_ephys_ibl_gui_conversion.conversion_plan import (
     PLAN_FILENAME,
     PLAN_VERSION,
@@ -90,7 +91,8 @@ def read_plan_registry(directory: Path, inventory: dict[str, Any]) -> dict[str, 
     path = directory / PLAN_FILENAME
     if not path.is_file():
         return None
-    plans: dict[str, Any] = json.loads(path.read_text())
+    with input_file(path, role="conversion plan", expected="A valid JSON conversion-plan registry."):
+        plans: dict[str, Any] = json.loads(path.read_text())
     if plans.get("plan_version") != PLAN_VERSION:
         raise ValueError(f"Unsupported conversion plan version in {path}")
     if plans.get("inventory_digest") != inventory_digest(inventory):
@@ -140,10 +142,12 @@ def carry_unit_diagnostics(cfg: dict[str, Any], destination: Path) -> tuple[dict
     """Validate and retain worker decisions, returning them for extraction."""
     inventory = None
     if cfg.get("_inventory_path"):
-        inventory = json.loads(Path(cfg["_inventory_path"]).read_text())
+        with input_file(cfg["_inventory_path"], role="recording inventory"):
+            inventory = json.loads(Path(cfg["_inventory_path"]).read_text())
         write_inventory(inventory, destination / INVENTORY_FILENAME)
     if cfg.get("_conversion_plan_path"):
-        plan = json.loads(Path(cfg["_conversion_plan_path"]).read_text())
+        with input_file(cfg["_conversion_plan_path"], role="conversion plan"):
+            plan = json.loads(Path(cfg["_conversion_plan_path"]).read_text())
         if inventory is None:
             raise ValueError("Worker conversion plan does not match its inventory")
         _validate_unit_plan(plan, inventory, cfg.get("name"))

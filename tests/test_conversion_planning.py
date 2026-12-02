@@ -119,6 +119,21 @@ def test_stale_plan_registry_and_unit_plan_are_refused(tmp_path):
         )
 
 
+def test_malformed_worker_inventory_uses_the_generic_file_report(tmp_path):
+    from aind_diagnostics import DiagnosticError
+
+    path = tmp_path / "ephys_inventory.json"
+    path.write_text('{"private": "source data", broken}')
+    with pytest.raises(DiagnosticError) as caught:
+        carry_unit_diagnostics({"_inventory_path": str(path)}, tmp_path / "worker")
+    diagnosis = caught.value.diagnostic_report["diagnostics"][0]
+    assert diagnosis["code"] == "files.invalid_format"
+    assert diagnosis["subject"]["role"] == "recording inventory"
+    assert diagnosis["subject"]["path"] == str(path)
+    assert "source data" not in json.dumps(caught.value.diagnostic_report)
+    assert diagnosis["observed"]["column"] > 1
+
+
 def test_rows_in_one_unit_must_agree_on_overrides(tmp_path):
     config = _config(tmp_path)
     inventory = discover_inventory(config, [], _sources(config))

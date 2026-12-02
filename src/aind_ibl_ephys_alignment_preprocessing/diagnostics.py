@@ -74,54 +74,6 @@ def require_coherence_blocks(plan: dict[str, Any], source: str) -> None:
         raise ReportedFailure(DiagnosticReport(diagnostics=(diagnostic,)).to_dict())
 
 
-def histology_input_failure(exc: OSError, data_root: Path, neuroglancer: Path) -> ReportedFailure:
-    """Name missing or unreadable histology inputs and the supported corrective action."""
-    path = Path(exc.filename) if exc.filename is not None else None
-    asset = None
-    if path is not None and path != data_root and path.is_relative_to(data_root):
-        asset = path.relative_to(data_root).parts[0]
-    missing = isinstance(exc, FileNotFoundError)
-    message = (
-        "A required histology file or directory is missing."
-        if missing
-        else "A required histology input is not readable."
-    )
-    if path is not None:
-        message += f" Required input: {path}."
-    action = (
-        "Check the histology asset referenced by the Neuroglancer image layers and any registration override. "
-        "Use the intended processed histology asset with its processing metadata and required registration files. "
-        "If this is the correct asset, ask its producer to restore the missing output; "
-        "do not create an empty replacement."
-        if missing
-        else "Check that the histology and registration assets are shared with the person running the capsule "
-        "and mounted with readable files."
-    )
-    if missing and path is not None and path.name == "processing.json":
-        message = "The selected histology asset is missing processing.json."
-        action += " processing.json describes the processing and registration needed to interpret the histology volume."
-    diagnostic = Diagnostic(
-        code="preprocessing.histology_input_missing" if missing else "preprocessing.histology_input_unreadable",
-        message=message,
-        expected="Readable histology metadata, image volumes and registration files for the selected asset.",
-        observed={
-            "exception_type": type(exc).__name__,
-            "path": str(path) if path is not None else None,
-            "detail": str(exc),
-        },
-        next_step=action,
-        subject={
-            "asset": asset,
-            "path": str(path.relative_to(data_root / asset))
-            if asset is not None and path is not None
-            else str(path or neuroglancer),
-        },
-        evidence=({"path": str(neuroglancer)},),
-        outcome="failed" if missing else "unknown",
-    )
-    return ReportedFailure(DiagnosticReport(diagnostics=(diagnostic,)).to_dict())
-
-
 def annotation_failure(
     row: ManifestRow, code: str, message: str, observed: dict[str, Any], outcome: Outcome = "failed"
 ) -> AnnotationCheck:

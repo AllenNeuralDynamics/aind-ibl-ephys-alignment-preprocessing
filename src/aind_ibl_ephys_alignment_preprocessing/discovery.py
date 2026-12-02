@@ -199,12 +199,10 @@ def resolve_registration_dir(config: PipelineConfig, asset_path: Path) -> tuple[
 
 def find_asset_info(config: PipelineConfig) -> AssetInfo:
     """Discover histology inputs while preserving actionable filesystem failures."""
-    from aind_ibl_ephys_alignment_preprocessing.diagnostics import histology_input_failure
+    from aind_diagnostics import input_file
 
-    try:
+    with input_file(config.data_root, role="histology inputs"):
         return _find_asset_info(config)
-    except (FileNotFoundError, PermissionError) as exc:
-        raise histology_input_failure(exc, config.data_root, config.neuroglancer_file) from exc
 
 
 def _find_asset_info(config: PipelineConfig) -> AssetInfo:
@@ -227,7 +225,10 @@ def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     FileNotFoundError
         If the inferred asset path does not exist.
     """
-    ng_data = get_json(str(config.neuroglancer_file))
+    from aind_diagnostics import Diagnostic, DiagnosticError, DiagnosticReport, input_file
+
+    with input_file(config.neuroglancer_file, role="Neuroglancer annotations"):
+        ng_data = get_json(str(config.neuroglancer_file))
     sources = get_image_sources(ng_data, remove_zarr_protocol=True)
     a_zarr_uri = next(iter(sources.values()), None)
     if a_zarr_uri is None:
@@ -241,9 +242,15 @@ def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     asset_path_str = str(asset_path)
     zarr_path = asset_path / "image_tile_fusing" / "OMEZarr"
     image_channel_zarrs = [p for p in zarr_path.iterdir() if p.is_dir() and p.suffix == ".zarr"]
-    alignment_zarr_uri, metadata, processing_data = alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike(
-        asset_uri=asset_path_str,
-    )
+    with input_file(
+        asset_path,
+        role="histology metadata",
+        asset=asset_path.name,
+        expected="Readable acquisition and processing metadata describing the histology images and registration.",
+    ):
+        alignment_zarr_uri, metadata, processing_data = alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike(
+            asset_uri=asset_path_str,
+        )
 
     # An override moves the transforms out of the stitched asset, and with them
     # the channel they were computed from. The zarr itself never moves: only
@@ -252,9 +259,24 @@ def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     if override_channel is not None:
         override_zarr = zarr_path / f"{override_channel}.zarr"
         if not override_zarr.is_dir():
-            raise FileNotFoundError(
-                f"registration_asset names channel {override_channel!r}, but {override_zarr} does not exist; "
-                f"available: {sorted(p.stem for p in image_channel_zarrs)}"
+            raise DiagnosticError(
+                DiagnosticReport(
+                    diagnostics=(
+                        Diagnostic(
+                            code="preprocessing.registration_channel_missing",
+                            message="The registration override names a channel absent from the histology asset.",
+                            expected="A histology image channel matching the registration override.",
+                            observed={
+                                "requested_channel": override_channel,
+                                "available_channels": [
+                                    str(channel) for channel in sorted(p.stem for p in image_channel_zarrs)
+                                ],
+                            },
+                            subject={"asset": asset_path.name, "path": str(override_zarr)},
+                            next_step="Check the registration override and select the intended histology channel.",
+                        ),
+                    )
+                )
             )
         alignment_zarr_uri = override_zarr.as_posix()
 
