@@ -447,8 +447,6 @@ def test_find_asset_info_without_override_is_unchanged(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("relative_path", ["processing.json", "image_atlas_alignment/channel/transform.h5"])
 def test_histology_missing_files_name_the_asset_and_file(tmp_path, monkeypatch, relative_path):
-    from aind_diagnostics import DiagnosticError
-
     from aind_ibl_ephys_alignment_preprocessing import discovery
 
     config = _config(tmp_path, f"{MANIFEST_HEADER}\n750108,p,s,a,b\n")
@@ -460,21 +458,15 @@ def test_histology_missing_files_name_the_asset_and_file(tmp_path, monkeypatch, 
         raise FileNotFoundError(2, "No such file or directory", str(missing))
 
     monkeypatch.setattr(discovery, "alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike", fail)
-    with pytest.raises(DiagnosticError) as caught:
+    with pytest.raises(FileNotFoundError) as caught:
         discovery.find_asset_info(config)
-    diagnosis = caught.value.diagnostic_report["diagnostics"][0]
-    assert diagnosis["code"] == "files.missing"
-    assert diagnosis["subject"]["asset"] == asset.name
-    assert diagnosis["subject"]["path"] == str(missing)
-    assert diagnosis["observed"]["path"] == str(missing)
+    assert caught.value.filename == str(missing)
     assert str(missing) in str(caught.value)
-    assert "selected asset" in diagnosis["next_step"]
-    assert isinstance(caught.value.__cause__, FileNotFoundError)
+    assert caught.value.diagnostic_context[0]["asset"] == asset.name
+    assert caught.value.diagnostic_context[0]["role"] == "histology metadata"
 
 
 def test_histology_permission_failure_does_not_claim_a_file_is_missing(tmp_path, monkeypatch):
-    from aind_diagnostics import DiagnosticError
-
     from aind_ibl_ephys_alignment_preprocessing import discovery
 
     config = _config(tmp_path, f"{MANIFEST_HEADER}\n750108,p,s,a,b\n")
@@ -485,13 +477,10 @@ def test_histology_permission_failure_does_not_claim_a_file_is_missing(tmp_path,
         raise PermissionError(13, "Permission denied", str(asset / "processing.json"))
 
     monkeypatch.setattr(discovery, "alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike", fail)
-    with pytest.raises(DiagnosticError) as caught:
+    with pytest.raises(PermissionError) as caught:
         discovery.find_asset_info(config)
-    diagnosis = caught.value.diagnostic_report["diagnostics"][0]
-    assert diagnosis["code"] == "files.permission_denied"
-    assert diagnosis["outcome"] == "unknown"
-    assert "missing" not in diagnosis["message"]
-    assert "shared" in diagnosis["next_step"]
+    assert caught.value.filename == str(asset / "processing.json")
+    assert caught.value.diagnostic_context[0]["role"] == "histology metadata"
 
 
 def test_find_asset_info_override_moves_dir_channel_and_chain(tmp_path, monkeypatch):

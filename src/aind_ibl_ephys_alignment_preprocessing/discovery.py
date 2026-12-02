@@ -199,9 +199,9 @@ def resolve_registration_dir(config: PipelineConfig, asset_path: Path) -> tuple[
 
 def find_asset_info(config: PipelineConfig) -> AssetInfo:
     """Discover histology inputs while preserving actionable filesystem failures."""
-    from aind_diagnostics import input_file
+    from aind_diagnostics import error_context
 
-    with input_file(config.data_root, role="histology inputs"):
+    with error_context(path=str(config.data_root), role="histology discovery"):
         return _find_asset_info(config)
 
 
@@ -225,9 +225,11 @@ def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     FileNotFoundError
         If the inferred asset path does not exist.
     """
-    from aind_diagnostics import Diagnostic, DiagnosticError, DiagnosticReport, input_file
+    from aind_diagnostics import Diagnostic, DiagnosticError, DiagnosticReport
 
-    with input_file(config.neuroglancer_file, role="Neuroglancer annotations"):
+    from aind_ibl_ephys_alignment_preprocessing.input_readers import json_input
+
+    with json_input(config.neuroglancer_file, role="Neuroglancer annotations"):
         ng_data = get_json(str(config.neuroglancer_file))
     sources = get_image_sources(ng_data, remove_zarr_protocol=True)
     a_zarr_uri = next(iter(sources.values()), None)
@@ -242,11 +244,10 @@ def _find_asset_info(config: PipelineConfig) -> AssetInfo:
     asset_path_str = str(asset_path)
     zarr_path = asset_path / "image_tile_fusing" / "OMEZarr"
     image_channel_zarrs = [p for p in zarr_path.iterdir() if p.is_dir() and p.suffix == ".zarr"]
-    with input_file(
+    with json_input(
         asset_path,
         role="histology metadata",
         asset=asset_path.name,
-        expected="Readable acquisition and processing metadata describing the histology images and registration.",
     ):
         alignment_zarr_uri, metadata, processing_data = alignment_zarr_uri_and_metadata_from_zarr_or_asset_pathlike(
             asset_uri=asset_path_str,

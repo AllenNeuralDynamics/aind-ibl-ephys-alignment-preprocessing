@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from aind_diagnostics import input_file
 from aind_ephys_ibl_gui_conversion.conversion_plan import (
     PLAN_FILENAME,
     PLAN_VERSION,
@@ -18,6 +17,7 @@ from aind_ephys_ibl_gui_conversion.conversion_plan import (
 )
 from aind_ephys_ibl_gui_conversion.inventory import INVENTORY_FILENAME, inventory_slice, write_inventory
 
+from aind_ibl_ephys_alignment_preprocessing.input_readers import json_input
 from aind_ibl_ephys_alignment_preprocessing.types import ManifestRow
 
 logger = logging.getLogger(__name__)
@@ -91,7 +91,7 @@ def read_plan_registry(directory: Path, inventory: dict[str, Any]) -> dict[str, 
     path = directory / PLAN_FILENAME
     if not path.is_file():
         return None
-    with input_file(path, role="conversion plan", expected="A valid JSON conversion-plan registry."):
+    with json_input(path, role="conversion plan"):
         plans: dict[str, Any] = json.loads(path.read_text())
     if plans.get("plan_version") != PLAN_VERSION:
         raise ValueError(f"Unsupported conversion plan version in {path}")
@@ -142,11 +142,11 @@ def carry_unit_diagnostics(cfg: dict[str, Any], destination: Path) -> tuple[dict
     """Validate and retain worker decisions, returning them for extraction."""
     inventory = None
     if cfg.get("_inventory_path"):
-        with input_file(cfg["_inventory_path"], role="recording inventory"):
+        with json_input(Path(cfg["_inventory_path"]), role="recording inventory"):
             inventory = json.loads(Path(cfg["_inventory_path"]).read_text())
         write_inventory(inventory, destination / INVENTORY_FILENAME)
     if cfg.get("_conversion_plan_path"):
-        with input_file(cfg["_conversion_plan_path"], role="conversion plan"):
+        with json_input(Path(cfg["_conversion_plan_path"]), role="conversion plan"):
             plan = json.loads(Path(cfg["_conversion_plan_path"]).read_text())
         if inventory is None:
             raise ValueError("Worker conversion plan does not match its inventory")

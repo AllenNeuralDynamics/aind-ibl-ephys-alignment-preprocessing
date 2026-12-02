@@ -127,8 +127,8 @@ def test_malformed_worker_inventory_uses_the_generic_file_report(tmp_path):
     with pytest.raises(DiagnosticError) as caught:
         carry_unit_diagnostics({"_inventory_path": str(path)}, tmp_path / "worker")
     diagnosis = caught.value.diagnostic_report["diagnostics"][0]
-    assert diagnosis["code"] == "files.invalid_format"
-    assert diagnosis["subject"]["role"] == "recording inventory"
+    assert diagnosis["code"] == "preprocessing.invalid_json"
+    assert "recording inventory" in diagnosis["message"]
     assert diagnosis["subject"]["path"] == str(path)
     assert "source data" not in json.dumps(caught.value.diagnostic_report)
     assert diagnosis["observed"]["column"] > 1
