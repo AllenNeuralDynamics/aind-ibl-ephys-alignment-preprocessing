@@ -52,9 +52,6 @@ def coherence_request_diagnostic(plan: dict[str, Any], source: str) -> Diagnosti
         observed={
             "requested_block_source": source,
             "available_block_roles": sorted({item.get("role", "unknown") for item in inputs}),
-            "selected_blocks": [
-                dict(asset=item.get("asset"), path=item.get("path"), role=item.get("role")) for item in inputs
-            ],
         },
         next_step=(
             "In the trigger's 'Coherency block source' setting (or --coherence-block-source), choose 'all' "
@@ -63,7 +60,8 @@ def coherence_request_diagnostic(plan: dict[str, Any], source: str) -> Diagnosti
             "Blocks with an unknown role are not automatically treated as surface recordings."
         ),
         subject={"unit": plan.get("unit"), "collection": plan.get("scope", {}).get("collection")},
-        evidence=tuple(dict(asset=item.get("asset"), path=item.get("path")) for item in inputs),
+        # Per-block paths stay in evidence so equivalent requests group across units.
+        evidence=tuple(dict(asset=item.get("asset"), path=item.get("path"), role=item.get("role")) for item in inputs),
     )
 
 

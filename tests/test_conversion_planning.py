@@ -58,10 +58,42 @@ def test_coherence_request_keeps_unknown_roles_and_checks_selected_blocks():
         require_coherence_blocks(plan, "surface")
     diagnosis = caught.value.diagnostic_report["diagnostics"][0]
     assert diagnosis["observed"]["available_block_roles"] == ["main", "unknown"]
-    assert len(diagnosis["observed"]["selected_blocks"]) == 2
+    assert len(diagnosis["evidence"]) == 2
+    assert diagnosis["evidence"][1]["role"] == "unknown"
     assert plan["continuous_inputs"][1]["role"] == "unknown"
     plan["continuous_inputs"][2]["selected"] = True
     require_coherence_blocks(plan, "surface")
+
+
+def test_equivalent_coherence_failures_group_without_discarding_block_evidence():
+    from aind_diagnostics import DiagnosticReport
+
+    from aind_ibl_ephys_alignment_preprocessing.diagnostics import coherence_request_diagnostic
+
+    diagnoses = []
+    for unit in ("day1__ProbeA", "day2__ProbeB"):
+        plan = {
+            "unit": unit,
+            "scope": {"collection": unit.split("__")[1]},
+            "continuous_inputs": [
+                {"asset": unit, "path": f"{unit}/main.zarr", "role": "main", "selected": True},
+                {"asset": unit, "path": f"{unit}/other.zarr", "role": "unknown", "selected": True},
+            ],
+        }
+        diagnoses.append(coherence_request_diagnostic(plan, "surface"))
+    report = DiagnosticReport(diagnostics=tuple(diagnoses))
+    text = report.render()
+    assert text.count("ERROR:") == 1
+    assert "Affected (2)" in text
+    assert text.count("Next step:") == 1
+    assert "main.zarr" not in text and "Selected blocks:" not in text
+    assert "main, unknown" in text and "surface_finding" in text
+    wire = report.to_dict()
+    assert wire["diagnostics"][1]["evidence"][1] == {
+        "asset": "day2__ProbeB",
+        "path": "day2__ProbeB/other.zarr",
+        "role": "unknown",
+    }
 
 
 def test_canonical_unit_worker_and_pack_plans(tmp_path, monkeypatch):
