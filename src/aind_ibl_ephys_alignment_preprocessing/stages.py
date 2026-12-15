@@ -365,6 +365,9 @@ def stage_discover(
     from aind_ibl_ephys_alignment_preprocessing.registration_settings import write_registration_settings
 
     write_registration_settings(config, config.results_root)
+    from aind_ibl_ephys_alignment_preprocessing.processing_settings import write_processing_settings
+
+    effective_settings = write_processing_settings(config)
     filtered_manifest = config.results_root / "manifest.csv"
     filtered_df = manifest_df[pd.Series(viable, index=manifest_df.index)].copy()
     # A per-brain value may sit only on a dropped row; downstream stages would then
@@ -392,7 +395,7 @@ def stage_discover(
             if key in seen:
                 continue
             seen.add(key)
-            items.append(_ephys_config_item(mr))
+            items.append({**_ephys_config_item(mr), "processing_settings": effective_settings})
 
     coverage = build_coverage(
         mouse_id=str(rows[0].mouseid) if rows else "",
@@ -774,6 +777,9 @@ def stage_ephys_launch(config: PipelineConfig) -> list[Path]:
         )
 
     scoped = [mr for mr in rows if mr.ephys_collection is not None and mr.recording_id == mounted_recording_id]
+    from aind_ibl_ephys_alignment_preprocessing.processing_settings import read_processing_settings
+
+    effective_settings = read_processing_settings(config.manifest_csv.parent)
     distinct_sorts = {str(mr.sorted_recording) for mr in scoped}
     if len(distinct_sorts) > 1:
         raise ValueError(
@@ -788,7 +794,10 @@ def stage_ephys_launch(config: PipelineConfig) -> list[Path]:
         if key in seen:
             continue
         seen.add(key)
-        items.append(_ephys_config_item(mr))
+        item = _ephys_config_item(mr)
+        if effective_settings is not None:
+            item["processing_settings"] = effective_settings
+        items.append(item)
 
     config.results_root.mkdir(parents=True, exist_ok=True)
     written = write_stream_configs(
@@ -921,6 +930,16 @@ def stage_pack(
     from aind_ibl_ephys_alignment_preprocessing.ephys_inventory import carry_inventory
 
     carry_inventory(config)
+    from aind_ibl_ephys_alignment_preprocessing.processing_settings import (
+        PROCESSING_SETTINGS_FILENAME,
+        processing_settings,
+        read_processing_settings,
+    )
+
+    if read_processing_settings(config.manifest_csv.parent) is not None:
+        (dp_path.parent / PROCESSING_SETTINGS_FILENAME).write_text(
+            json.dumps(processing_settings(config), indent=2) + "\n"
+        )
     return dp_path
 
 

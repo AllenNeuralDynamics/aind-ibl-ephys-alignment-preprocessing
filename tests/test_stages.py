@@ -51,6 +51,7 @@ def _config(tmp_path: Path, *, skip_ephys: bool = False, allow_partial: bool = F
         results_root=tmp_path / "results",
         data_root=tmp_path / "data",
         skip_ephys=skip_ephys,
+        emit_qc=False,
         allow_partial=allow_partial,
         coherence_block_source="all",
     )

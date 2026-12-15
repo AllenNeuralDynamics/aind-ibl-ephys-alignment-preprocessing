@@ -6,6 +6,8 @@ import shutil
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
 from aind_ibl_ephys_alignment_preprocessing import stages
 from aind_ibl_ephys_alignment_preprocessing.ephys_inventory import (
     S3MetadataStore,
@@ -146,6 +148,8 @@ def test_mounted_discovery_without_descriptors_emits_bound_unit_plans(tmp_path, 
     by_key = {a["key"]: a for a in canonical["assets"]}
     assert by_key["rec_sorted"]["source_keys"] == ["raw"]
     cfg = stages.find_ephys_stream_config(paths[0].parent)
+    settings = json.loads((config.results_root / "processing_settings.json").read_text())
+    assert cfg["processing_settings"] == settings
     sliced = json.loads(Path(cfg["_inventory_path"]).read_text())
     assert {a["key"] for a in sliced["assets"]} == {"raw", "rec_sorted"}
     assert len(sliced["recordings"]) == 1
@@ -157,6 +161,21 @@ def test_old_discovery_outputs_remain_usable(tmp_path):
     config = _config(tmp_path)
     carry_inventory(config)
     assert not (config.results_root / "123/ephys_inventory.json").exists()
+
+
+def test_discovery_settings_control_workers_and_refuse_conflicting_flags(tmp_path):
+    from aind_ibl_ephys_alignment_preprocessing.processing_settings import (
+        bind_processing_settings,
+        processing_settings,
+    )
+
+    config = _config(tmp_path)
+    selected = config.model_copy(update={"emit_qc": True, "coherence_block_source": "surface"})
+    saved = processing_settings(selected)
+    assert bind_processing_settings(config, saved) == selected
+    assert bind_processing_settings(config, saved, emit_qc=True) == selected
+    with pytest.raises(ValueError, match="conflicts with discovery"):
+        bind_processing_settings(config, saved, coherence_block_source="main")
 
 
 def test_unmounted_source_is_incomplete_not_empty_success(tmp_path):
