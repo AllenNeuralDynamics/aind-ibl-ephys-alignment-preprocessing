@@ -113,15 +113,19 @@ def _local_sources(config: PipelineConfig, rows: list[ManifestRow]) -> list[dict
         folder = find_session_dir(config.data_root, sort_key) or sorted_dirs.get(row.recording_id)
         raw_name = (read_sorted_input_recording(folder) if folder is not None else None) or row.recording_id
         raw_folder = find_raw_session_dir(config.data_root, recording_id=raw_name)
-        sources[sort_key] = dict(key=sort_key, name=sort_key, role="sorted", source_keys=[raw_name])
-        sources[raw_name] = dict(key=raw_name, name=raw_name, role="raw")
+        # Mount paths distinguish captures whose embedded recording names agree.
+        raw_key = raw_folder.relative_to(config.data_root).as_posix() if raw_folder is not None else raw_name
+        sources[sort_key] = dict(key=sort_key, name=sort_key, role="sorted", source_keys=[raw_key])
+        sources.setdefault(raw_key, dict(key=raw_key, name=raw_name, role="raw"))
         if folder is not None:
             sources[sort_key]["local_mount"] = folder.relative_to(config.data_root).as_posix()
         if raw_folder is not None:
-            sources[raw_name]["local_mount"] = raw_folder.relative_to(config.data_root).as_posix()
+            sources[raw_key]["local_mount"] = raw_key
         if row.surface_finding is not None:
             surface = str(row.surface_finding)
-            sources.setdefault(surface, dict(key=surface, name=surface, role="raw", local_mount=surface))
+            surface_folder = find_session_dir(config.data_root, surface)
+            surface_key = surface_folder.relative_to(config.data_root).as_posix() if surface_folder else surface
+            sources.setdefault(surface_key, dict(key=surface_key, name=surface, role="raw", local_mount=surface_key))
     return list(sources.values())
 
 

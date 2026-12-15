@@ -44,6 +44,11 @@ are `local_mount` relative to `data_root`, or an explicitly resolved S3 `uri` an
 
 Without descriptors, discovery inventories manifest-related local sorted/raw
 mounts and any supplied surface-finding mount. Unknown asset IDs stay unknown.
+The sorting's `data_description.json` identifies its raw input through
+`source_data` or legacy `input_data_name`; manifest recording names support
+older metadata. Raw inputs match their embedded name or mount name. Ambiguous
+raw captures raise an error instead of selecting one. Local raw keys identify
+mount paths so shared inputs and nested surface mounts are inventoried once.
 The reader never constructs a bucket or searches Code Ocean from a recording name.
 With `skip_ephys`, no inventory reads or fan-out inventory files are generated.
 
@@ -96,10 +101,12 @@ voltage data.
 
 ## Deployment
 
-Release the conversion package with `inventory.py` first, then preprocessing,
-then rebuild the worker capsule against those releases. Update the trigger only
-after the worker accepts the `inventory-sources` named parameter. These source
-changes do not themselves release packages, rebuild images, or launch runs.
+Release preprocessing and rebuild the worker before deploying trigger changes
+that depend on its mounted-source behavior. The optional `inventory-sources`
+parameter remains supported for explicit descriptors and older launchers.
+Normal trigger launches use local reconstruction to avoid Code Ocean's
+per-parameter size limit. These source changes do not themselves release
+packages, rebuild images, or launch runs.
 
 ## Extraction preconditions and compatibility
 

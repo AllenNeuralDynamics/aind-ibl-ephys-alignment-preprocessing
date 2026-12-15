@@ -132,6 +132,27 @@ def test_rejected_rows_do_not_erase_inventory(tmp_path, monkeypatch):
     assert len(observed["recordings"]) == 1
 
 
+def test_mounted_discovery_without_descriptors_emits_bound_unit_plans(tmp_path, monkeypatch):
+    config = _config(tmp_path)
+    _sources(config)
+    (config.data_root / "sorted/spikesorted").mkdir()
+    _write(config.data_root / "sorted/data_description.json", {"source_data": ["rec"]})
+    _write(config.data_root / "raw/data_description.json", {"name": "rec"})
+    monkeypatch.setattr(stages, "_probe_viability", lambda *args: (True, None, []))
+    paths = stages.stage_discover(config)
+    assert len(paths) == 1
+    canonical = json.loads((config.results_root / "ephys_inventory.json").read_text())
+    assert canonical["metadata_complete"] is True
+    by_key = {a["key"]: a for a in canonical["assets"]}
+    assert by_key["rec_sorted"]["source_keys"] == ["raw"]
+    cfg = stages.find_ephys_stream_config(paths[0].parent)
+    sliced = json.loads(Path(cfg["_inventory_path"]).read_text())
+    assert {a["key"] for a in sliced["assets"]} == {"raw", "rec_sorted"}
+    assert len(sliced["recordings"]) == 1
+    assert len(sliced["sortings"]) == 1
+    assert (paths[0].parent / "ephys_conversion_plan.json").is_file()
+
+
 def test_old_discovery_outputs_remain_usable(tmp_path):
     config = _config(tmp_path)
     carry_inventory(config)
