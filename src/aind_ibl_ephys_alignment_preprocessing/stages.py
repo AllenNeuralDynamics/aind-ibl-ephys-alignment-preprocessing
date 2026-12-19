@@ -147,7 +147,7 @@ def _track_annotation_present(data_root: Path, mr: ManifestRow) -> AnnotationChe
     annotation_path = ann_path.relative_to(data_root).as_posix()
     try:
         state = get_json(str(ann_path))
-    except Exception as exc:  # noqa: BLE001 - JSON may be read through a remote filesystem.
+    except Exception as exc:  # JSON may be read through a remote filesystem.
         return annotation_failure(
             mr,
             "annotation_inspection_failed",
@@ -159,7 +159,7 @@ def _track_annotation_present(data_root: Path, mr: ManifestRow) -> AnnotationChe
         )
     try:
         points_by_layer, _ = neuroglancer_annotations_to_indices(state, layer_names=[probe_id])
-    except Exception as exc:  # noqa: BLE001 - Malformed layer content can fail during parsing.
+    except Exception as exc:  # Malformed layer content can fail during parsing.
         layers = state.get("layers") if isinstance(state, dict) else None
         if isinstance(layers, list) and all(
             isinstance(layer, dict) and isinstance(layer.get("name"), str) for layer in layers
