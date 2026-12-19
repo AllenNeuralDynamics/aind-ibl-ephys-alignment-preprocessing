@@ -93,7 +93,7 @@ wheels = [
 
 [[package]]
 name = "aind-ibl-ephys-alignment-preprocessing"
-version = "0.12.5"
+version = "0.12.6"
 source = { editable = "." }
 dependencies = [
     { name = "aind-anatomical-utils" },
