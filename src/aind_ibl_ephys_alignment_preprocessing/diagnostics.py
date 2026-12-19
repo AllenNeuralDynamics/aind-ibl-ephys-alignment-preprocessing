@@ -96,7 +96,14 @@ def require_coherence_blocks(plan: dict[str, Any], source: str) -> None:
 
 
 def annotation_failure(
-    row: ManifestRow, code: str, message: str, observed: dict[str, Any], outcome: Outcome = "failed"
+    row: ManifestRow,
+    code: str,
+    message: str,
+    observed: dict[str, Any],
+    outcome: Outcome = "failed",
+    *,
+    annotation_path: str | None = None,
+    next_step: str = "Check probe_file, histology_track_id and the annotation file's layers and access.",
 ) -> AnnotationCheck:
     """Explain the specific annotation expectation that could not be met."""
     diagnostic = Diagnostic(
@@ -104,9 +111,9 @@ def annotation_failure(
         message=message,
         expected="A readable JSON annotation layer containing probe-track points.",
         observed=observed,
-        next_step="Check probe_file, histology_track_id and the annotation file's layers and access.",
-        subject=dict(path=f"{row.probe_file}.json", layer=row.histology_track_id, column="histology_track_id"),
-        evidence=(dict(path=f"{row.probe_file}.json", layer=row.histology_track_id),),
+        next_step=next_step,
+        subject={"path": f"{row.probe_file}.json", "layer": row.histology_track_id, "column": "histology_track_id"},
+        evidence=({"path": annotation_path or f"{row.probe_file}.json", "layer": row.histology_track_id},),
         outcome=outcome,
     )
     return AnnotationCheck(False, message, diagnostics=(diagnostic,))

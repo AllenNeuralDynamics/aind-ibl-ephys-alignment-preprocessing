@@ -144,15 +144,52 @@ def _track_annotation_present(data_root: Path, mr: ManifestRow) -> AnnotationChe
     from aind_zarr_utils.neuroglancer import neuroglancer_annotations_to_indices
 
     probe_id = str(mr.histology_track_id)
+    annotation_path = ann_path.relative_to(data_root).as_posix()
     try:
-        points_by_layer, _ = neuroglancer_annotations_to_indices(get_json(str(ann_path)), layer_names=[probe_id])
-    except Exception as exc:  # malformed JSON / missing or unreadable layer
+        state = get_json(str(ann_path))
+    except Exception as exc:  # noqa: BLE001 - JSON may be read through a remote filesystem.
         return annotation_failure(
             mr,
             "annotation_inspection_failed",
-            f"track layer {probe_id!r} unreadable: {type(exc).__name__}",
-            dict(error_type=type(exc).__name__, detail=str(exc), layer=probe_id),
+            f"Could not read Neuroglancer JSON {annotation_path}.",
+            {"error_type": type(exc).__name__, "annotation_file": annotation_path},
             "unknown",
+            annotation_path=annotation_path,
+            next_step="Verify the worker can read the file and that it contains valid JSON.",
+        )
+    try:
+        points_by_layer, _ = neuroglancer_annotations_to_indices(state, layer_names=[probe_id])
+    except Exception as exc:  # noqa: BLE001 - Malformed layer content can fail during parsing.
+        layers = state.get("layers") if isinstance(state, dict) else None
+        if isinstance(layers, list) and all(
+            isinstance(layer, dict) and isinstance(layer.get("name"), str) for layer in layers
+        ):
+            names = {layer["name"] for layer in layers}
+            if probe_id not in names:
+                return annotation_failure(
+                    mr,
+                    "annotation_layer_absent",
+                    f"Neuroglancer JSON {annotation_path} has no layer named {probe_id!r}.",
+                    {
+                        "annotation_file": annotation_path,
+                        "available_annotation_layers": sorted(
+                            {layer["name"] for layer in layers if layer.get("type") == "annotation"}
+                        ),
+                    },
+                    annotation_path=annotation_path,
+                    next_step=(
+                        "Verify the probe track, then update histology_track_id to its exact layer name "
+                        "or add the missing layer to this JSON."
+                    ),
+                )
+        return annotation_failure(
+            mr,
+            "annotation_inspection_failed",
+            f"Could not extract points for layer {probe_id!r} from {annotation_path}.",
+            {"error_type": type(exc).__name__, "annotation_file": annotation_path, "layer": probe_id},
+            "unknown",
+            annotation_path=annotation_path,
+            next_step="Check that the named layer contains valid Neuroglancer probe-track annotations.",
         )
     points = points_by_layer.get(probe_id)
     if points is None or len(points) == 0:

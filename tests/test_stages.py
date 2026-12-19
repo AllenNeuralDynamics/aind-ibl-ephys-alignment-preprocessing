@@ -520,6 +520,26 @@ def test_track_annotation_present_no_points(tmp_path: Path, monkeypatch: pytest.
     assert "no track points" in str(reason)
 
 
+def test_track_annotation_missing_layer_reports_available_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Name the file and annotation layers when the requested layer is absent."""
+    (tmp_path / "annotations").mkdir()
+    (tmp_path / "annotations" / "my_ng.json").touch()
+    monkeypatch.setattr(
+        "aind_s3_cache.json_utils.get_json",
+        lambda p: {"layers": [{"name": "Track2", "type": "annotation"}, {"name": "Image", "type": "image"}]},
+    )
+
+    result = _track_annotation_present(tmp_path, _Row("my_ng", "Track1"))
+    (diagnostic,) = result.diagnostics
+    assert diagnostic.code == "preprocessing.annotation_layer_absent"
+    assert diagnostic.outcome == "failed"
+    assert diagnostic.observed["available_annotation_layers"] == ["Track2"]
+    assert "annotations/my_ng.json" in diagnostic.message
+    assert "histology_track_id" in diagnostic.next_step
+
+
 def test_track_annotation_present_ok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A found annotation with layer points is reported present."""
     (tmp_path / "sub").mkdir()

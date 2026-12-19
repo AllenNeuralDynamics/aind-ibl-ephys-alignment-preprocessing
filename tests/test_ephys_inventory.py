@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from botocore.exceptions import ClientError
 
 from aind_ibl_ephys_alignment_preprocessing import stages
 from aind_ibl_ephys_alignment_preprocessing.ephys_inventory import (
@@ -216,6 +217,21 @@ def test_s3_timestamp_read_uses_exact_byte_range(monkeypatch):
 
     with pytest.raises(ValueError, match="requested byte range"):
         store.read_bytes("recording.zarr/times_seg0/0", offset=16, size=8)
+
+
+def test_s3_file_size_distinguishes_missing_metadata_from_access_denied(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr("aind_ibl_ephys_alignment_preprocessing.ephys_inventory.boto3.client", lambda *a, **k: client)
+    store = S3MetadataStore("s3://bucket/raw")
+    client.head_object.return_value = {"ContentLength": 160}
+    assert store.file_size("timestamps.npy") == 160
+    client.head_object.assert_called_with(Bucket="bucket", Key="raw/timestamps.npy")
+    client.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
+    with pytest.raises(FileNotFoundError, match="timestamps.npy"):
+        store.file_size("timestamps.npy")
+    client.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
+    with pytest.raises(ClientError, match="403"):
+        store.file_size("timestamps.npy")
 
 
 def test_s3_compressed_timestamp_read_is_bounded(monkeypatch):

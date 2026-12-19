@@ -81,6 +81,16 @@ class S3MetadataStore:
             self._json[key] = json.loads(content)
         return self._json[key]
 
+    def file_size(self, path: str) -> int:
+        """Get an S3 object size without downloading the recording."""
+        try:
+            response = self.client.head_object(Bucket=self.bucket, Key=self._key(path))
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] in {"NoSuchKey", "404"}:
+                raise FileNotFoundError(path) from None
+            raise
+        return int(response["ContentLength"])
+
     def read_bytes(self, path: str, *, offset: int, size: int) -> bytes:
         """Read a bounded timestamp scalar through an explicit S3 byte range."""
         if offset < 0 or not 0 < size <= MAX_METADATA_BYTES:
@@ -164,8 +174,7 @@ def discover_inventory(
     )
     write_inventory(plans, config.results_root / PLAN_FILENAME)
     logger.info(
-        "[discover] inventory: %d recorded streams, %d compressed recordings, "
-        "%d analyzers, %d findings; metadata complete=%s",
+        "[discover] inventory: %d recorded streams, %d recordings, %d analyzers, %d findings; metadata complete=%s",
         len(inventory["recorded_streams"]),
         len(inventory["recordings"]),
         len(inventory["sortings"]),
